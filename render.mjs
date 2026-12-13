@@ -16,9 +16,10 @@ await page.addInitScript(() => {
 });
 page.on('pageerror', e => console.error('PAGE ERROR:', e.message));
 await page.goto('file://' + path.resolve(html));
-await page.waitForFunction(() => window.renderAt && Array.isArray(window.BE), null, { timeout: 60000 });
+await page.waitForFunction(() => typeof window.renderAt === 'function', null, { timeout: 60000 });
 
 const scenes = await page.evaluate(() =>
+  if (typeof BE === 'undefined' || !Array.isArray(BE)) throw new Error('Variabel BE tidak ditemukan di index.html');
   BE.map((b, i) => ({
     index: i,
     duration: Number(b[0]) || 0,
@@ -33,7 +34,7 @@ run('python', ['generate_voice.py', 'scenes_voice.json']);
 
 const voiceInfo = JSON.parse(readFileSync('voice_metadata.json', 'utf8'));
 // Perpanjang adegan bila dialog lebih panjang dari durasi adegan asli.
-const durations = scenes.map((s, i) => Math.max(s.duration, (voiceInfo[i]?.duration || 0) + 0.35));
+const durations = scenes.map((s, i) => Math.max(s.duration, (voiceInfo[String(i)]?.duration || 0) + 0.35));
 await page.evaluate(durs => {
   for (let i = 0; i < BE.length; i++) BE[i][0] = durs[i];
   ST.length = 0;
@@ -51,7 +52,7 @@ console.log(`Durasi video setelah dialog disesuaikan: ${timeline.TOT.toFixed(2)}
 
 // Buat satu track suara murni: hanya dialog, tanpa musik dan SFX.
 const voiceFiles = scenes
-  .map((s, i) => ({ i, file: voiceInfo[i]?.file, start: timeline.ST[i] }))
+  .map((s, i) => ({ i, file: voiceInfo[String(i)]?.file, start: timeline.ST[i] }))
   .filter(x => x.file && existsSync(x.file));
 
 if (voiceFiles.length) {
